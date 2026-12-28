@@ -10,7 +10,8 @@ const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t,SR=16000;let
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function model(){return P||(P=(async()=>{const T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');const got={};
 const progress_callback=e=>{if(e.status==='progress'&&e.total){got[e.file]=[e.loaded,e.total];const s=Object.values(got).reduce((a,x)=>[a[0]+x[0],a[1]+x[1]],[0,0]);say('מוריד את מודל התמלול: '+Math.round(s[0]/1e6)+' מתוך '+Math.round(s[1]/1e6)+' מגה')}};
-return T.pipeline('automatic-speech-recognition','itayinbar/Ozen-v1',{device:'wasm',dtype:{encoder_model:'fp16',decoder_model_merged:'fp32'},progress_callback})})().catch(e=>{P=null;throw e}))}
+const p=await T.pipeline('automatic-speech-recognition','itayinbar/Ozen-v1',{device:'wasm',dtype:{encoder_model:'fp16',decoder_model_merged:'fp32'},progress_callback});p.model.generation_config.no_timestamps_token_id=null; /* למודל הזה אין סימון כזה, והספרייה מוסיפה אותו ומשבשת את הפענוח */
+return p})().catch(e=>{P=null;throw e}))}
 /* חיתוך בנקודות השקטות, עד 28 שניות לקטע, כך ששום חלק בהקלטה לא מדולג */
 function cuts(x){const w=SR/50,n=Math.floor(x.length/w),e=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=0;j<w;j++)s+=x[i*w+j]**2;e[i]=Math.sqrt(s/w)}
 const q=i=>{let s=0;for(let j=-7;j<=7;j++)s+=e[Math.max(0,Math.min(n-1,i+j))];return s},C=[0];let a=0;while(n-a>28*50){let b=a+12*50,m=1/0;for(let i=a+12*50;i<a+28*50;i++){const v=q(i);if(v<m){m=v;b=i}}C.push(b*w);a=b}C.push(x.length);return C}
