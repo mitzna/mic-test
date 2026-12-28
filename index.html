@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>בדיקת הקלטה</title><style>
+*{box-sizing:border-box}body{margin:0;font:18px/1.5 Arial,sans-serif;background:#fff9cc;color:#1c1b3a}main{max-width:680px;margin:32px auto;background:#fff;border-radius:10px;overflow:hidden}h1{margin:0;padding:22px 26px;background:#33336a;color:#fff799;font-size:28px}section{padding:20px 26px}p{margin:0 0 14px}button{font:bold 18px Arial;padding:12px 22px;border-radius:7px;border:2px solid #33336a;background:#33336a;color:#fff;cursor:pointer;margin:0 0 10px 10px}button:disabled{opacity:.4;cursor:default}button.on{background:#b01e3e;border-color:#b01e3e}button:focus-visible{outline:3px solid #b8860b;outline-offset:2px}#lv{height:16px;background:#ececf4;border-radius:8px;overflow:hidden;margin:4px 0 14px}#lb{height:100%;width:0;background:#33336a}audio{width:100%;margin-bottom:14px}table{width:100%;border-collapse:collapse}td{border-top:1px solid #d9d9e6;padding:9px 0;vertical-align:top}td:first-child{width:44%}.ok{color:#17663a;font-weight:bold}.bad{color:#b01e3e;font-weight:bold}[hidden]{display:none}
+</style></head><body><main><h1>בדיקת הקלטה</h1><section>
+<p>לוחצים על "התחלת הקלטה", מאשרים גישה למיקרופון אם מופיעה בקשה, אומרים משפט אחד ולוחצים על "עצירה ושמירה".</p>
+<button id="go">התחלת הקלטה</button><button id="st" disabled>עצירה ושמירה</button>
+<div id="lv" role="img" aria-label="עוצמת הקול"><div id="lb"></div></div>
+<p id="msg" role="status"></p><audio id="au" controls hidden></audio>
+<table><tbody>
+<tr><td>הדפדפן</td><td id="r0"></td></tr>
+<tr><td>הרשאת מיקרופון לעמוד</td><td id="r1"></td></tr>
+<tr><td>גישה למיקרופון</td><td id="r2">עוד לא נבדק</td></tr>
+<tr><td>נקלט קול</td><td id="r3">עוד לא נבדק</td></tr>
+<tr><td>שמירה בדרייב</td><td id="r4">עוד לא נבדק</td></tr>
+</tbody></table></section></main><script>
+var URL_="https://script.google.com/macros/s/AKfycbw95IEIu9xhVUdlLkQvmTwKG-aHh1tmZhKuzWBy9HZffSs1lbREZqPubmpGRDycfQI-NA/exec",K=(/[#&]k=([\w-]+)/.exec(location.hash)||[])[1]||"",$=function(i){return document.getElementById(i)},rec,stream,ctx,chunks,peak,t0,tm,MAX=60;
+function put(i,t,ok){$(i).textContent=t;$(i).className=ok==null?'':ok?'ok':'bad'}
+function say(t){$('msg').textContent=t}
+var ua=navigator.userAgent,seb=/SEB\/?\s*([\d.]*)/.exec(ua),chr=/(Edg|Chrome)\/([\d]+)/g,b=ua.match(chr)||[];
+put('r0',(seb?'Safe Exam Browser '+seb[1]:'דפדפן רגיל')+(b.length?', '+b[b.length-1].replace('Edg','Edge').replace('/',' '):''));
+var pol=document.permissionsPolicy||document.featurePolicy,al=pol&&pol.allowsFeature?pol.allowsFeature('microphone'):null;
+put('r1',al==null?'לא ניתן לבדוק כאן':al?'מותר':'חסום',al);
+if(!K){say('הקישור לא מלא. צריך להעתיק אותו עד הסוף.');$('go').disabled=true}
+if(!navigator.mediaDevices||!window.MediaRecorder){put('r2','הדפדפן לא תומך בהקלטה',false);$('go').disabled=true}
+function why(e){return e.name==='NotFoundError'?'לא נמצא מיקרופון. צריך לחבר אוזניות עם מיקרופון.':e.name==='NotReadableError'?'המיקרופון תפוס או חסום בווינדוס.':e.name==='NotAllowedError'?(al===false?'המיקרופון חסום לעמוד הזה.':'הגישה לא אושרה, בדפדפן, בווינדוס או ב-Safe Exam Browser.'):e.message}
+$('go').onclick=async function(){
+  $('go').disabled=true;$('au').hidden=true;put('r3','עוד לא נבדק');put('r4','עוד לא נבדק');say('ממתין לאישור הגישה למיקרופון...');
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){put('r2','לא. '+why(e)+' ('+e.name+')',false);say('ההקלטה לא התחילה.');$('go').disabled=false;return}
+  put('r2','כן. '+(stream.getAudioTracks()[0].label||''),true);chunks=[];peak=0;
+  ctx=new AudioContext();var an=ctx.createAnalyser(),d=new Float32Array(2048);an.fftSize=2048;ctx.createMediaStreamSource(stream).connect(an);
+  var types=['audio/webm;codecs=opus','audio/webm','audio/mp4'].filter(function(t){return MediaRecorder.isTypeSupported(t)});
+  rec=new MediaRecorder(stream,Object.assign({audioBitsPerSecond:48000},types[0]?{mimeType:types[0]}:{}));
+  rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};rec.onstop=save;rec.start(1000);t0=Date.now();$('st').disabled=false;$('st').className='on';
+  tm=setInterval(function(){an.getFloatTimeDomainData(d);var m=0;for(var i=0;i<d.length;i++)m=Math.max(m,Math.abs(d[i]));peak=Math.max(peak,m);$('lb').style.width=Math.min(100,m*200)+'%';var s=Math.floor((Date.now()-t0)/1000);say('מקליט... '+s+' שניות');if(s>=MAX)$('st').onclick()},100)};
+$('st').onclick=function(){if(rec&&rec.state==='recording'){$('st').disabled=true;$('st').className='';clearInterval(tm);rec.stop()}};
+async function save(){
+  stream.getTracks().forEach(function(t){t.stop()});ctx.close();$('lb').style.width=0;
+  var mime=(rec.mimeType||'audio/webm').split(';')[0],bl=new Blob(chunks,{type:mime});
+  $('au').src=URL.createObjectURL(bl);$('au').hidden=false;put('r3',peak>.01?'כן':'לא. ההקלטה שקטה, צריך לבדוק איזה מיקרופון נבחר.',peak>.01);
+  say('שומר בדרייב...');put('r4','שומר...');
+  try{
+    var u=new Uint8Array(await bl.arrayBuffer()),h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',u))).map(function(x){return x.toString(16).padStart(2,'0')}).join(''),s='';
+    for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
+    var t1=Date.now(),q=await fetch(URL_,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:K,b:btoa(s),m:mime,w:seb?'SEB':'דפדפן'})}),r=await q.json();if(r.err)throw Error(r.err);
+    if(r.h!==h)throw Error('הקובץ שנשמר לא זהה להקלטה.');
+    put('r4','כן. '+r.n+' ('+((Date.now()-t1)/1000).toFixed(1)+' שניות)',true);say('הסתיים. אפשר להאזין כאן, ולבדוק את הקובץ בדרייב.')
+  }catch(e){put('r4','לא. '+e.message,false);say('ההקלטה לא נשמרה בדרייב.')}
+  $('go').disabled=false}
+</script></body></html>
