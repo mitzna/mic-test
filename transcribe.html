@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>בדיקת תמלול</title><style>
+*{box-sizing:border-box}body{margin:0;font:18px/1.55 Arial,sans-serif;background:#fff9cc;color:#1c1b3a}main{max-width:760px;margin:32px auto;background:#fff;border-radius:10px;overflow:hidden}h1{margin:0;padding:22px 26px;background:#33336a;color:#fff799;font-size:28px}section{padding:20px 26px}p{margin:0 0 14px}button{font:bold 18px Arial;padding:12px 22px;border-radius:7px;border:2px solid #33336a;background:#33336a;color:#fff;cursor:pointer;margin:0 0 10px 10px}button:disabled{opacity:.4;cursor:default}button.on{background:#b01e3e;border-color:#b01e3e}:focus-visible{outline:3px solid #b8860b;outline-offset:2px}label{display:block;margin-bottom:14px}input[type=file]{font:16px Arial;max-width:100%}audio{width:100%;margin:6px 0 14px}#out button{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 12px;border-top:1px solid #d9d9e6;cursor:pointer}#out button:hover{background:#f3f3fa}#out button:focus-visible{outline:3px solid #b8860b}#out b{direction:ltr;unicode-bidi:isolate;margin-inline-end:10px;color:#55567a;font-weight:normal}.mut{color:#55567a;font-size:15px}[hidden]{display:none!important}
+</style></head><body><main><h1>בדיקת תמלול</h1><section>
+<p>התמלול נעשה במחשב הזה. ההקלטה לא נשלחת ולא נשמרת בשום מקום. בפעם הראשונה יורד מודל התמלול, כ-165 מגה.</p>
+<button id="go">התחלת הקלטה</button><button id="st" disabled>עצירה ותמלול</button>
+<label>או בחירת קובץ שמע מהמחשב <input type="file" id="f" accept="audio/*,.webm"></label>
+<p id="msg" role="status"></p><audio id="au" controls hidden></audio><div id="out"></div><p class="mut" id="nt" hidden>תמלול אוטומטי, ייתכנו טעויות. לחיצה על קטע משמיעה אותו.</p>
+</section></main><script type="module">
+const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t,SR=16000;let P,rec,stream,tm;
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function model(){return P||(P=(async()=>{const T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');const got={};
+const progress_callback=e=>{if(e.status==='progress'&&e.total){got[e.file]=[e.loaded,e.total];const s=Object.values(got).reduce((a,x)=>[a[0]+x[0],a[1]+x[1]],[0,0]);say('מוריד את מודל התמלול: '+Math.round(s[0]/1e6)+' מתוך '+Math.round(s[1]/1e6)+' מגה')}};
+return T.pipeline('automatic-speech-recognition','itayinbar/Ozen-v1',{device:'wasm',dtype:{encoder_model:'fp16',decoder_model_merged:'fp32'},progress_callback})})().catch(e=>{P=null;throw e}))}
+/* חיתוך בנקודות השקטות, עד 28 שניות לקטע, כך ששום חלק בהקלטה לא מדולג */
+function cuts(x){const w=SR/50,n=Math.floor(x.length/w),e=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=0;j<w;j++)s+=x[i*w+j]**2;e[i]=Math.sqrt(s/w)}
+const q=i=>{let s=0;for(let j=-7;j<=7;j++)s+=e[Math.max(0,Math.min(n-1,i+j))];return s},C=[0];let a=0;while(n-a>28*50){let b=a+12*50,m=1/0;for(let i=a+12*50;i<a+28*50;i++){const v=q(i);if(v<m){m=v;b=i}}C.push(b*w);a=b}C.push(x.length);return C}
+async function run(blob){$('go').disabled=$('f').disabled=true;$('out').replaceChildren();$('nt').hidden=true;$('au').src=URL.createObjectURL(blob);$('au').hidden=false;
+try{const c=new OfflineAudioContext(1,1,SR),b=await c.decodeAudioData(await blob.arrayBuffer());let x=b.getChannelData(0);if(b.numberOfChannels>1){const y=b.getChannelData(1);x=x.map((v,i)=>(v+y[i])/2)}
+say('טוען את התמלול...');const p=await model(),C=cuts(x),t=Date.now(),L=[];
+for(let i=0;i<C.length-1;i++){say(`מתמלל: קטע ${i+1} מתוך ${C.length-1}`);await new Promise(r=>setTimeout(r,20));const r=await p(x.slice(C[i],C[i+1]),{max_new_tokens:400}),s=r.text.trim(),at=C[i]/SR;L.push([at,s]);
+const d=document.createElement('button'),h=document.createElement('b');h.textContent=fmt(at);d.append(h,s||'(לא זוהה דיבור)');d.onclick=()=>{$('au').currentTime=at;$('au').play()};$('out').append(d)}
+window.result=L;$('nt').hidden=false;say(`הסתיים. ${fmt(x.length/SR)} דקות הקלטה תומללו ב-${Math.round((Date.now()-t)/1000)} שניות.`)}catch(e){window.err=String(e.stack||e);say('התמלול נכשל: '+e.message)}
+$('go').disabled=$('f').disabled=false}
+$('go').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){say('אין גישה למיקרופון ('+e.name+').');return}
+const ch=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>e.data.size&&ch.push(e.data);rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());run(new Blob(ch,{type:rec.mimeType}))};rec.start(1000);const t=Date.now();$('go').disabled=$('f').disabled=true;$('st').disabled=false;$('st').className='on';tm=setInterval(()=>{const s=(Date.now()-t)/1000;say('מקליט... '+fmt(s));if(s>300)$('st').click()},250)};
+$('st').onclick=()=>{clearInterval(tm);$('st').disabled=true;$('st').className='';rec.stop()};
+$('f').onchange=e=>{const f=e.target.files[0];if(f)run(f)};
+</script></body></html>
